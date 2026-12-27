@@ -32,3 +32,32 @@ def get_expense_by_id(user_id: Annotated[int, Path(description="enter your id fo
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                         detail="This id not found")
 
+
+@app.post("/prices", status_code=status.HTTP_201_CREATED)
+def created_prices(description: Annotated[str, Body(alias="description", description="enter description")],
+                   amount: Annotated[float, Body(alias="amount", description="enter amount")]):
+    new_id = random.randint(10, 1000)
+    while new_id in default_dict:
+        new_id = random.randint(10, 1000)
+    default_dict[new_id] = {"description": description, "amount": amount}
+    return {"id": new_id, **default_dict[new_id]}
+
+
+@app.put("/prices/{user_id}", status_code=status.HTTP_200_OK)
+def update_prices_list(user_id: Annotated[int, Path()], description: Annotated[str, Body(alias="description", description="enter description")],
+                       amount: Annotated[float, Body(alias="amount", description="enter amount")]):
+    if user_id in default_dict:
+        default_dict[user_id] = {"description": description, "amount": amount}
+        return {"id": user_id, **default_dict[user_id]}
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                        detail="This expense not found")
+
+
+@app.delete("/prices/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_price(user_id: int):
+    if user_id in default_dict:
+        del default_dict[user_id]
+        return
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND, detail="This expense not found"
+    )
