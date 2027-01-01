@@ -2,7 +2,9 @@ import random
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Body, FastAPI, HTTPException, Path, status
+from fastapi import FastAPI, HTTPException, Path, status
+
+from expense_models import ExpenseCreated, ExpenseResponse, ExpenseUpdate
 
 
 @asynccontextmanager
@@ -19,36 +21,39 @@ default_dict = {
 }
 
 
-@app.get("/prices")
+@app.get("/prices", response_model= list[ExpenseResponse])
 def show_prices_list():
-    return default_dict
+    return [
+        {"id": user_id, **expense}
+        for user_id, expense in default_dict.items()
+    ]
 
 
-@app.get("/prices/{user_id}")
-def get_expense_by_id(user_id: Annotated[int, Path(description="enter your id for show your data")]):
+@app.get("/prices/{user_id}", response_model= ExpenseResponse)
+def get_expense_by_id(user_id: Annotated[int, Path()]):
     if user_id in default_dict:
-        return default_dict[user_id]
+        return {"id": user_id, **default_dict[user_id]}
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                         detail="This id not found")
 
 
 
-@app.post("/prices", status_code=status.HTTP_201_CREATED)
-def created_prices(description: Annotated[str, Body(alias="description", description="enter description")],
-                   amount: Annotated[float, Body(alias="amount", description="enter amount")]):
+@app.post("/prices", response_model=ExpenseResponse, status_code=status.HTTP_201_CREATED)
+def created_prices(expense : ExpenseCreated):
     new_id = random.randint(10, 1000)
     while new_id in default_dict:
         new_id = random.randint(10, 1000)
-    default_dict[new_id] = {"description": description, "amount": amount}
+    default_dict[new_id] = {"description": expense.description, "amount": expense.amount}
     return {"id": new_id, **default_dict[new_id]}
 
 
-@app.put("/prices/{user_id}", status_code=status.HTTP_200_OK)
-def update_prices_list(user_id: Annotated[int, Path()], description: Annotated[str, Body(alias="description", description="enter description")],
-                       amount: Annotated[float, Body(alias="amount", description="enter amount")]):
+@app.put("/prices/{user_id}", response_model= ExpenseResponse, status_code=status.HTTP_200_OK)
+def update_prices_list(user_id: Annotated[int, Path()], expense : ExpenseUpdate):
     if user_id in default_dict:
-        default_dict[user_id] = {"description": description, "amount": amount}
+        updated_data = expense.model_dump(exclude_unset=True)
+        default_dict[user_id].update(updated_data)
         return {"id": user_id, **default_dict[user_id]}
+
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                         detail="This expense not found")
 
